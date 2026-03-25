@@ -1,0 +1,179 @@
+CREATE TABLE "Accounts"
+(
+    id SERIAL PRIMARY KEY ,
+    login VARCHAR(100) NOT NULL UNIQUE ,
+    password_hash VARCHAR(255) NOT NULL,
+    email VARCHAR(150) NOT NULL UNIQUE ,
+    fullname TEXT NOT NULL ,
+    position VARCHAR(100) ,
+    role VARCHAR(20),
+    created_at DATE DEFAULT CURRENT_TIMESTAMP,
+    is_active BOOLEAN DEFAULT TRUE
+
+    --ACCOUNTS index на ЛОГИН , ПОЧТУ , РОЛЬ
+);
+
+CREATE TABLE "Teams"
+(
+    id SERIAL PRIMARY KEY ,
+    name VARCHAR(100) NOT NULL,
+    description TEXT,
+    team_lead_id INT ,
+    created_at DATE DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (team_lead_id) REFERENCES  "Accounts"(id) ON DELETE SET NULL
+    --ON DELETE SET NULL -> При удалении ЛИДЕРА (аккаунта) Команда будет его терять
+    --И в колонку team_lead_id будет ставится NULL,
+
+    --TEAMS index на : team_lead_id
+);
+
+CREATE TABLE "TeamMembers"
+(
+    team_id INT NOT NULL ,
+    account_id INT NOT NULL ,
+    created_at DATE DEFAULT current_timestamp,
+    is_active BOOLEAN DEFAULT TRUE,
+
+    PRIMARY KEY (team_id, account_id),
+    FOREIGN KEY (team_id) REFERENCES "Teams"(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES "Accounts"(id) ON DELETE CASCADE
+    --При удалении какого-то аккаунта или команды , сведения о них в связующей таблице - тоже будут удаляться
+    --index ???
+);
+
+CREATE TABLE "Statuses"
+(
+    id SERIAL primary key ,
+    name VARCHAR(50) NOT NULL UNIQUE ,
+    code VARCHAR(50) NOT NULL UNIQUE, -- Назначена , В работе , Сдана , Принята , Отклонена
+    description TEXT ,
+    sort_order INT DEFAULT 0
+
+    --STATUSES index на поля : code
+);
+
+CREATE TABLE "Tasks"
+(
+    id SERIAL PRIMARY KEY ,
+    title VARCHAR(200) NOT NULL ,
+    description TEXT ,
+    status_id INT NOT NULL ,
+    create_date DATE DEFAULT CURRENT_TIMESTAMP,
+    due_date DATE NOT NULL ,
+    team_id INT,
+    assignee_id INT,
+    creator_id INT NOT NULL ,
+    parent_task_id INT,
+    created_at DATE DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATE DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (status_id) REFERENCES "Statuses"(id),
+    FOREIGN KEY (team_id) REFERENCES "Teams"(id) ON DELETE SET NULL,
+    FOREIGN KEY (assignee_id) REFERENCES "Accounts"(id) ON DELETE SET NULL,
+    FOREIGN KEY (creator_id) REFERENCES "Accounts"(id) ,
+    FOREIGN KEY (parent_task_id) REFERENCES "Tasks"(id) ON DELETE CASCADE
+
+    --TASKS index на полях : status_id , assignee_id , creator_id , parent_task_id, due_date
+);
+
+CREATE TABLE "TaskDeadLineHistory"
+(
+    id SERIAL PRIMARY KEY ,
+    task_id INT NOT NULL ,
+    old_due_date DATE NOT NULL ,
+    new_due_date DATE NOT NULL ,
+    changed_by_id INT NOT NULL ,
+    reason TEXT ,
+    changed_at DATE DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (task_id) REFERENCES "Tasks"(id) ON DELETE CASCADE ,
+    FOREIGN KEY (changed_by_id) REFERENCES "Accounts"(id)
+
+    --TASKDEADLINEHISTORY index на колонки : task_id , changed_by_id
+);
+
+CREATE TABLE "TaskStatusHistory"
+(
+    id SERIAL PRIMARY KEY ,
+    task_id INT NOT NULL ,
+    old_status_id INT NOT NULL ,
+    new_status_id INT NOT NULL ,
+    changed_by_id INT NOT NULL ,
+    reason TEXT ,
+    changed_at DATE DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (task_id) REFERENCES "Tasks"(id) ON DELETE CASCADE ,
+    FOREIGN KEY (changed_by_id) REFERENCES "Accounts"(id),
+    FOREIGN KEY (old_status_id) REFERENCES "Statuses"(id),
+    FOREIGN KEY (new_status_id) REFERENCES "Statuses"(id)
+    --TASKSTATUSHISTORY index на колонки : task_id , changed_by_id
+);
+CREATE TABLE "TaskComments"
+(
+    id SERIAL PRIMARY KEY ,
+    task_id INT NOT NULL ,
+    autor_id INT NOT NULL ,
+    comment TEXT NOT NULL ,
+    created_at DATE DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATE DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (task_id) REFERENCES "Tasks"(id) ON DELETE CASCADE ,
+    FOREIGN KEY (autor_id) REFERENCES "Accounts"(id)
+
+    --TASKCOMMENTS index на колонки : task_id , autor_id
+);
+
+CREATE TABLE "Tags"
+(
+    id SERIAL PRIMARY KEY ,
+    name VARCHAR(50) NOT NULL UNIQUE ,
+    color VARCHAR(7) DEFAULT '#FFFFFF' ,
+    created_at DATE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "TaskTags"
+(
+    task_id INT NOT NULL ,
+    tag_id INT NOT NULL ,
+
+    PRIMARY KEY (task_id,tag_id),
+    FOREIGN KEY (task_id) REFERENCES "Tasks"(id) ON DELETE CASCADE ,
+    FOREIGN KEY (tag_id) REFERENCES "Tags"(id) ON DELETE SET NULL
+);
+
+--ACCOUNTS index на login ,email ,role
+--TEAMS index на : team_lead_id
+--STATUSES index на поля : code
+--TASKS index на полях : status_id , assignee_id , creator_id , parent_task_id, due_date
+CREATE INDEX idx_accounts_login ON "Accounts"(login);
+CREATE INDEX idx_accounts_email ON "Accounts"(email);
+CREATE INDEX idx_accounts_role ON "Accounts"(role);
+
+CREATE INDEX idx_teams_team_lead_id ON "Teams"(team_lead_id);
+
+CREATE INDEX idx_statuses_code ON "Statuses"(code);
+
+CREATE INDEX idx_tasks_status_id ON "Tasks"(status_id);
+CREATE INDEX idx_tasks_assignee_id ON "Tasks"(assignee_id);
+CREATE INDEX idx_tasks_creator_id ON "Tasks"(creator_id);
+CREATE INDEX idx_tasks_parent_task_id ON "Tasks"(parent_task_id);
+CREATE INDEX idx_tasks_due_date ON "Tasks"(due_date);
+
+--TASKDEADLINEHISTORY index на колонки : task_id , changed_by_id
+--TASKSTATUSHISTORY index на колонки : task_id , changed_by_id
+--TASKCOMMENTS index на колонки : task_id , autor_id
+
+CREATE INDEX idx_TaskDeadLineHistory_task_id ON "TaskDeadLineHistory"(task_id);
+CREATE INDEX idx_TaskDeadLineHistory_changed_by_id ON "TaskDeadLineHistory"(changed_by_id);
+
+CREATE INDEX idx_TaskStatusHistory_task_id ON "TaskStatusHistory"(task_id);
+CREATE INDEX idx_TaskStatusHistory_changed_by_id ON "TaskStatusHistory"(changed_by_id);
+
+CREATE INDEX idx_TaskComments_task_id ON "TaskComments"(task_id);
+CREATE INDEX idx_TaskComments_autor_id ON "TaskComments"(autor_id);
+
+
+
+
+
